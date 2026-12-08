@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Kamera iPhone - Liquid Glass</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;overflow:hidden;height:100dvh}
+#camera{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.glass{background:rgba(255,255,255,.18);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,.35);box-shadow:0 8px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.4);border-radius:999px}
+.top{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:8px;padding:6px;z-index:10}
+.top button{width:40px;height:40px;border:none;color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.top button.active{background:#FFD60A;color:#000}
+.bottom{position:fixed;bottom:0;left:0;right:0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));z-index:10;background:linear-gradient(to top,rgba(0,0,0,.65),transparent)}
+.modes{display:flex;justify-content:center;gap:4px;padding:5px;width:fit-content;margin:0 auto 10px}
+.modes button{border:none;background:transparent;color:#fff;padding:7px 14px;border-radius:999px;font-size:13px;font-weight:600;letter-spacing:.5px;cursor:pointer}
+.modes button.active{background:#FFD60A;color:#000}
+.controls{display:flex;align-items:center;justify-content:space-between;max-width:480px;margin:0 auto}
+.thumb{width:52px;height:52px;border-radius:12px;overflow:hidden;border:2px solid rgba(255,255,255,.8);background:#222;cursor:pointer}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.shutter{width:72px;height:72px;border-radius:50%;background:#fff;border:5px solid rgba(255,255,255,.6);cursor:pointer;box-shadow:0 0 0 2px rgba(0,0,0,.2)}
+.shutter:active{transform:scale(.92)}
+.flip{width:52px;height:52px;border-radius:50%;border:none;color:#fff;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.zoom{display:flex;gap:6px;justify-content:center;padding:5px;width:fit-content;margin:0 auto 10px}
+.zoom button{border:none;background:transparent;color:#fff;width:38px;height:38px;border-radius:50%;font-weight:700;cursor:pointer}
+.zoom button.active{background:#fff;color:#000}
+.filters{display:flex;gap:8px;justify-content:center;overflow-x:auto;padding:6px;margin-bottom:8px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filters button{flex-shrink:0;border:none;color:#fff;padding:7px 13px;font-size:12px;cursor:pointer}
+.filters button.active{background:#FFD60A;color:#000}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:20}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(10px);display:none;align-items:center;justify-content:center;z-index:30;padding:20px}
+#modal.open{display:flex}
+.modal-box{width:100%;max-width:420px;background:rgba(30,30,30,.85);backdrop-filter:blur(25px);border:1px solid rgba(255,255,255,.3);border-radius:24px;padding:16px;text-align:center}
+.modal-box img{width:100%;border-radius:16px;margin:12px 0}
+.modal-box button{border:none;padding:11px 18px;border-radius:999px;font-weight:700;cursor:pointer;margin:4px}
+.btn-yellow{background:#FFD60A;color:#000}.btn-gray{background:rgba(255,255,255,.2);color:#fff}
+#error{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:40;background:#000}
+#error.show{display:flex}
+</style>
+</head>
+<body>
+<video id="camera" autoplay playsinline muted></video>
+<div id="flash"></div>
+<div class="top glass">
+  <button id="flashBtn" title="Flash">⚡</button>
+  <button onclick="alert('Mode Live belum aktif di versi web')">◉</button>
+  <button id="flipTop">🔄</button>
+</div>
+<div class="bottom">
+  <div class="filters glass" id="filterBar">
+    <button class="active" data-f="none">Original</button>
+    <button data-f="saturate(1.5) contrast(1.1)">Vivid</button>
+    <button data-f="grayscale(1)">Mono</button>
+    <button data-f="sepia(0.7)">Sepia</button>
+    <button data-f="sepia(0.3) contrast(1.1) brightness(1.05)">Vintage</button>
+  </div>
+  <div class="zoom glass" id="zoomBar">
+    <button data-z="0.5">.5x</button>
+    <button data-z="1" class="active">1x</button>
+    <button data-z="2">2x</button>
+    <button data-z="5">5x</button>
+  </div>
+  <div class="modes glass">
+    <button>VIDEO</button><button class="active">PHOTO</button><button>PORTRAIT</button><button>PANO</button>
+  </div>
+  <div class="controls">
+    <div class="thumb" id="thumb"><img id="thumbImg" style="display:none"></div>
+    <button class="shutter" id="shutter"></button>
+    <button class="flip glass" id="flipBtn">🔄</button>
+  </div>
+</div>
+<div id="modal"><div class="modal-box"><h3>Hasil Foto 📸</h3><img id="resultImg"><div><button class="btn-yellow" id="downloadBtn">Download Foto</button><button class="btn-gray" id="closeBtn">Tutup</button></div></div></div>
+<div id="error"><div><h2>Kamera ke-block 😭</h2><p style="margin:12px 0;color:#aaa">Jangan dibuka lewat file:// . Upload ke GitHub Pages dulu, baru buka lewat link https://<br><br>Atau klik Allow / Izinkan kamera di Chrome.</p><button class="btn-yellow" style="border:none;padding:12px 20px;border-radius:999px;font-weight:700" onclick="location.reload()">Coba Lagi</button></div></div>
+<canvas id="canvas" style="display:none"></canvas>
+<script>
+let stream=null, facing="environment", flashOn=false, currentFilter="none", currentZoom=1;
+const video=document.getElementById('camera');
+async function start(){
+  try{
+    if(stream) stream.getTracks().forEach(t=>t.stop());
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});
+    video.srcObject=stream;
+    document.getElementById('error').classList.remove('show');
+  }catch(e){ document.getElementById('error').classList.add('show'); }
+}
+start();
+function flip(){ facing = facing==="environment" ? "user" : "environment"; start(); }
+document.getElementById('flipBtn').onclick=flip;
+document.getElementById('flipTop').onclick=flip;
+document.getElementById('flashBtn').onclick=function(){ flashOn=!flashOn; this.classList.toggle('active',flashOn); };
+document.querySelectorAll('#zoomBar button').forEach(b=>{ b.onclick=()=>{ document.querySelectorAll('#zoomBar button').forEach(x=>x.classList.remove('active')); b.classList.add('active'); currentZoom=parseFloat(b.dataset.z); video.style.transform=`scale(${currentZoom})`; }; });
+document.querySelectorAll('#filterBar button').forEach(b=>{ b.onclick=()=>{ document.querySelectorAll('#filterBar button').forEach(x=>x.classList.remove('active')); b.classList.add('active'); currentFilter=b.dataset.f; video.style.filter=currentFilter; }; });
+document.getElementById('shutter').onclick=()=>{
+  if(!stream) return;
+  const f=document.getElementById('flash');
+  f.style.transition='none'; f.style.opacity=flashOn? '1':'0.7';
+  setTimeout(()=>{ f.style.transition='opacity .4s'; f.style.opacity='0'; },80);
+  const canvas=document.getElementById('canvas');
+  canvas.width=video.videoWidth; canvas.height=video.videoHeight;
+  const ctx=canvas.getContext('2d');
+  ctx.filter=currentFilter==='none'?'none':currentFilter;
+  ctx.drawImage(video,0,0);
+  const url=canvas.toDataURL('image/png');
+  document.getElementById('resultImg').src=url;
+  const th=document.getElementById('thumbImg'); th.src=url; th.style.display='block';
+  document.getElementById('modal').classList.add('open');
+  document.getElementById('downloadBtn').onclick=()=>{ const a=document.createElement('a'); a.href=url; a.download='kamera-iphone-'+Date.now()+'.png'; a.click(); };
+};
+document.getElementById('closeBtn').onclick=()=>document.getElementById('modal').classList.remove('open');
+document.getElementById('thumb').onclick=()=>{ if(document.getElementById('thumbImg').src) document.getElementById('modal').classList.add('open'); };
+</script>
+</body>
+</html>
